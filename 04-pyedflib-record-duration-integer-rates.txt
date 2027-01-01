@@ -1,0 +1,21 @@
+Title: Keep all sample frequencies if there is no exact record duration
+Repository: holgern/pyedflib, into master
+Branch: fix/record-duration-integer-rates
+
+---
+A file with a channel of 173.61 Hz and one of 1 Hz is written with 1.08 Hz for the second channel, so after an hour its samples are off by several minutes. With 199.97 Hz and 500 Hz, the second channel gets 599.88 Hz.
+
+`_calculate_record_duration()` ignores integer frequencies, because they fit into each record of full seconds. But if the exact duration is longer than 60 seconds, it uses a fraction of it, like 3.7037 seconds, and nothing checks that 1 Hz fits into this. It also doesn't notice that the duration is rounded when it is written: for 199.97 Hz it finds 0.00500075 seconds, which is stored as 0.005001, with one sample per record.
+
+**What changes**
+
+- A duration is only used if it changes no frequency by more than one millionth, after it has been rounded.
+- If there is none, the shortest duration in full seconds that changes the frequencies by less than 0.001 % is used, or else the one with the smallest change. The example above is written with 173.6111 Hz and 1 Hz.
+
+If there is an exact duration, the result is the same as before. I compared both versions with 20000 random combinations of 40 common frequencies: only combinations that were not exact before have changed. The case where no duration is found still raises the same `ValueError`.
+
+**Tests**
+
+The new test checks such combinations and writes and reads a file with 173.61 Hz and 1 Hz. It fails without the change. The whole test suite passes on Linux with Python 3.12.
+
+Assisted by Claude Code

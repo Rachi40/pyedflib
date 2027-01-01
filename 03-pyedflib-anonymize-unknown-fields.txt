@@ -1,0 +1,24 @@
+Title: anonymize_edf: raise for unknown fields, and accept "gender"
+Repository: holgern/pyedflib, into master
+Branch: fix/anonymize-unknown-fields
+
+---
+`anonymize_edf()` can return `True` although a field was not removed:
+
+```python
+highlevel.anonymize_edf("a.edf", to_remove=["patient_name"], new_values=["x"])   # the name is still in the file
+highlevel.anonymize_edf("a.edf", to_remove=["gender"], new_values=[""])          # the sex is still in the file
+```
+
+The first field is misspelled (it is `patientname`). The second one is a key of the header that `read_edf()` returns, and the docstring says that all of these can be used, but only `sex` is written to the file.
+
+**What changes**
+
+- A field that is not in the header raises a `ValueError` that lists the valid ones, before a file is written.
+- `gender` also changes `sex`. If both are given, the value for `sex` is used.
+
+**Tests**
+
+The new test removes and replaces both fields and checks that no file is written for an unknown one. It fails without the change. The whole test suite passes on Linux with Python 3.12.
+
+Assisted by Claude Code

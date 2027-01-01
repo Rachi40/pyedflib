@@ -1,0 +1,27 @@
+Title: Warn if an annotation is cut off, and do not cut inside of a character
+Repository: holgern/pyedflib, into master
+Branch: fix/long-annotations
+
+---
+edflib writes at most 40 bytes of an annotation. The rest is lost without a message (#215).
+
+If the cut is inside of a character, the whole annotation can't be read any more, because it is not valid UTF-8. This happens with 14 Chinese characters:
+
+```python
+f.writeAnnotation(0, -1, "中文测试八个字中文测试八个字")
+# read back, with "Could not decode string": 'ä¸\xadæ\x96\x87æµ\x8b...'
+```
+
+**What changes**
+
+- `writeAnnotation()` warns if a description is too long and shows what is written, like for labels, prefilters and transducers.
+- The description is cut before the character that doesn't fit, so the rest can be read.
+- The limit is mentioned in the docstring.
+
+I kept the limit of edflib. Descriptions up to 40 bytes are written as before, without a warning.
+
+**Tests**
+
+The new test writes descriptions of 40 and 41 characters and longer ones in Chinese and with umlauts, and reads them back. It fails without the change. The whole test suite passes on Linux with Python 3.12.
+
+Assisted by Claude Code

@@ -1,0 +1,27 @@
+Title: Replace accented letters in header fields instead of splitting them up
+Repository: holgern/pyedflib, into master
+Branch: fix/header-accents
+
+---
+A dimension of `µV` is written to the file as `AuV`, and the patient name `Müller` as `MA ller`:
+
+```python
+highlevel.write_edf("a.edf", signals, [highlevel.make_signal_header("Fp1", dimension="µV")])
+highlevel.read_edf("a.edf")[1][0]["dimension"]   # 'AuV'
+```
+
+edflib replaces accented letters and symbols in header fields by similar ASCII characters, for example `ü` by `u` and `µ` by `u`. For this it expects one byte per character (Latin-1 / Windows-1252), but `du()` passes UTF-8, where each of these characters has two bytes, and both are replaced on their own.
+
+**What changes**
+
+- Header fields are passed to edflib as Windows-1252, so `µV` becomes `uV` and `Müller` becomes `Muller`.
+- The Greek letter mu, which looks the same as the micro sign, is treated like it.
+- For letters outside of Windows-1252, like `ş`, the accent is removed (`Şükrü` becomes `Sukru`). If this is not possible, `?` is written, for example for Cyrillic letters.
+
+ASCII text and `bytes` are written as before, and annotations stay UTF-8.
+
+**Tests**
+
+The new test writes and reads names and dimensions with such characters. It fails without the change. The whole test suite passes on Linux with Python 3.12.
+
+Assisted by Claude Code
